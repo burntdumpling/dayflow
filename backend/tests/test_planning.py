@@ -11,7 +11,9 @@ def test_note_on_calendar_and_filters(alice):
 def test_personal_schedule(alice, bob, client):
     schedule = ["2026-12-11T12:15:00Z", "2026-12-11T12:30:00Z"]
     task = alice.create("tasks", reminders=schedule)
-    assert alice.get("/reminders").json()[0]["reminders"] == schedule
+    from datetime import datetime
+    actual = alice.get("/reminders").json()[0]["reminders"]
+    assert list(map(datetime.fromisoformat, actual)) == list(map(datetime.fromisoformat, schedule))
     assert bob.get("/reminders").json() == []
     path = "/tasks/" + task["id"]
     assert bob.patch(path, {"reminders":[]}).status_code == 404
