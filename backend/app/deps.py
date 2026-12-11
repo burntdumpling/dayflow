@@ -11,7 +11,7 @@ from app.models import User
 
 _bearer = HTTPBearer(auto_error=False)
 
-DbSession = Annotated[Session, Depends(get_db)]
+DbSession = Annotated[Session, Depends(get_db, scope="function")]
 
 
 def get_current_user(db: DbSession, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]) -> User:

@@ -25,9 +25,9 @@ EntryOutAny = NoteOut | TaskOut | EventOut
 # Поля, которые может менять только владелец записи.
 OWNER_ONLY = {"category_id", "tag_ids", "status", "public_link", "pinned", "note_id"}
 FIELDS_BY_TYPE = {
-    "note": {"content", "pinned"},
-    "task": {"done", "due_date", "priority", "description", "note_id"},
-    "event": {"date", "start", "end", "place", "description", "participants"},
+    "note": {"date", "content", "pinned"},
+    "task": {"reminders", "done", "due_date", "priority", "description", "note_id"},
+    "event": {"reminders", "date", "start", "end", "place", "description", "participants"},
 }
 EXCERPT_LENGTH = 180
 
@@ -55,6 +55,8 @@ def access_of(entry: Entry, user: User | None) -> str | None:
         return None
     if entry.user_id == user.id:
         return "owner"
+    if not settings.sharing_enabled:
+        return None
     for share in entry.shares:
         if share.user_id == user.id:
             return share.permission
@@ -111,10 +113,10 @@ def serialize(entry: Entry, access: str = "owner", links: list[EntryRef] | None 
         "access": access,
     }
     if entry.type == "note":
-        return NoteOut(**base, content=entry.content, excerpt=entry.content_text[:EXCERPT_LENGTH], pinned=entry.pinned if owner else False)
+        return NoteOut(**base, date=entry.event_date, content=entry.content, excerpt=entry.content_text[:EXCERPT_LENGTH], pinned=entry.pinned if owner else False)
     if entry.type == "task":
         return TaskOut(
-            **base, done=entry.done, due_date=entry.due_date, priority=entry.priority, description=entry.description,
+            **base, reminders=entry.reminders, done=entry.done, due_date=entry.due_date, priority=entry.priority, description=entry.description,
             note_id=entry.note_id if owner else None,
         )
     organizer = ParticipantOut(
@@ -122,7 +124,7 @@ def serialize(entry: Entry, access: str = "owner", links: list[EntryRef] | None 
     )
     guests = [ParticipantOut(email=p.email, name=p.name, initials=_initials(p.name), color=p.color, status=p.status) for p in entry.participants]
     return EventOut(
-        **base, date=entry.event_date, start=entry.start_time or "00:00", end=entry.end_time or "00:00", place=entry.place,
+        **base, reminders=entry.reminders, date=entry.event_date, start=entry.start_time or "00:00", end=entry.end_time or "00:00", place=entry.place,
         description=entry.description, participants=[organizer, *guests],
     )
 
@@ -160,6 +162,7 @@ def purge_expired_trash(db: Session, user: User) -> None:
 
 def list_entries(
     db: Session, user: User, *, type_: str | None = None, status: str = "active", category_id: str | None = None,
+    priority: str | None = None, done: bool | None = None,
     tag_ids: list[str] | None = None, q: str | None = None, date_from: dt.date | None = None, date_to: dt.date | None = None,
 ) -> list[EntryOutAny]:
     if status == "trashed":
@@ -167,6 +170,10 @@ def list_entries(
     query = select(Entry).where(Entry.user_id == user.id, Entry.status == status)
     if type_:
         query = query.where(Entry.type == type_)
+    if priority:
+        query = query.where(Entry.type == "task", Entry.priority == priority)
+    if done is not None:
+        query = query.where(Entry.type == "task", Entry.done == done)
     if category_id:
         query = query.where(Entry.category_id == category_id)
     for tag_id in tag_ids or []:
@@ -190,6 +197,8 @@ def list_entries(
 
 
 def list_shared(db: Session, user: User) -> list[SharedEntryOut]:
+    if not settings.sharing_enabled:
+        return []
     rows = db.scalars(
         select(EntryShare).join(EntryShare.entry).where(EntryShare.user_id == user.id, Entry.status == "active").order_by(EntryShare.created_at.desc())
     ).unique()
@@ -209,7 +218,7 @@ def list_shared(db: Session, user: User) -> list[SharedEntryOut]:
 
 def get_public(db: Session, entry_id: str) -> EntryOutAny:
     entry = db.get(Entry, entry_id)
-    if entry is None or not entry.public_link or entry.status != "active":
+    if not settings.sharing_enabled or entry is None or not entry.public_link or entry.status != "active":
         raise not_found("Запись не найдена или доступ по ссылке закрыт")
     return serialize(entry, "view", [])
 
@@ -249,6 +258,8 @@ def _apply(db: Session, entry: Entry, data: dict[str, Any], access: str) -> list
     data = {k: v for k, v in data.items() if k in allowed}
     if access != "owner" and OWNER_ONLY & data.keys():
         raise forbidden("Менять категорию, теги, статус и настройки доступа может только владелец")
+    if data.get("public_link") and not settings.sharing_enabled:
+        raise forbidden("Публичные ссылки отключены")
     owner = entry.owner
     invited: list[str] = []
     for key, value in data.items():
@@ -273,6 +284,8 @@ def _apply(db: Session, entry: Entry, data: dict[str, Any], access: str) -> list
         elif key in ("public_link", "pinned", "done", "priority"):
             if value is not None:
                 setattr(entry, key, value)
+        elif key == "reminders":
+            entry.reminders = sorted(set(value))
         elif key == "due_date":
             entry.due_date = value
         elif key in ("description", "place"):
@@ -282,7 +295,7 @@ def _apply(db: Session, entry: Entry, data: dict[str, Any], access: str) -> list
                 raise bad_request("Заметка для связи не найдена")
             entry.note_id = value or None
         elif key == "date":
-            if value is None:
+            if value is None and entry.type == "event":
                 raise bad_request("Укажите дату события")
             entry.event_date = value
         elif key == "start" and value:
@@ -384,6 +397,8 @@ def _shares_out(entry: Entry) -> list[ShareOut]:
 
 
 def add_share(db: Session, user: User, entry_id: str, email: str, permission: str, background: BackgroundTasks) -> list[ShareOut]:
+    if not settings.sharing_enabled:
+        raise forbidden("Совместный доступ отключён")
     entry, _ = get_entry(db, user, entry_id, need="owner")
     if email == user.email:
         raise conflict("Это ваш адрес — вы уже владелец записи")
@@ -405,6 +420,8 @@ def add_share(db: Session, user: User, entry_id: str, email: str, permission: st
 
 
 def _find_share(entry: Entry, email: str) -> EntryShare:
+    if not settings.sharing_enabled:
+        return None
     for share in entry.shares:
         if share.user.email == email.strip().lower():
             return share

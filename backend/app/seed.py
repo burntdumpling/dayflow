@@ -106,6 +106,11 @@ def main() -> None:
     ])
     db.commit()
 
+    from app.core.config import settings
+    if not settings.sharing_enabled:
+        db.close()
+        return
+
     # Совместный доступ в обе стороны.
     entries.add_share(db, demo, conspect.id, ivan.email, "edit", bg)
     entries.add_share(db, demo, presentation.id, ivan.email, "view", bg)

@@ -1,7 +1,7 @@
 import datetime as dt
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from app.schemas.common import Access, Email, EntryStatus, EntryType, ParticipantStatus, Permission, Priority, Schema, TagColor, TimeStr
 
@@ -56,6 +56,7 @@ class EntryOut(Schema):
 
 
 class NoteOut(EntryOut):
+    date: dt.date | None = None
     type: Literal["note"] = "note"
     content: str
     excerpt: str
@@ -63,6 +64,7 @@ class NoteOut(EntryOut):
 
 
 class TaskOut(EntryOut):
+    reminders: list[AwareDatetime] = Field(default_factory=list, max_length=128)
     type: Literal["task"] = "task"
     done: bool
     due_date: dt.date | None
@@ -72,6 +74,7 @@ class TaskOut(EntryOut):
 
 
 class EventOut(EntryOut):
+    reminders: list[AwareDatetime] = Field(default_factory=list, max_length=128)
     type: Literal["event"] = "event"
     date: dt.date
     start: str
@@ -95,11 +98,13 @@ class EntryIn(Schema):
 
 
 class NoteIn(EntryIn):
+    date: dt.date | None = None
     content: str | None = Field(None, max_length=2_000_000)
     pinned: bool | None = None
 
 
 class TaskIn(EntryIn):
+    reminders: list[AwareDatetime] = Field(default_factory=list, max_length=128)
     done: bool | None = None
     due_date: dt.date | None = None
     priority: Priority | None = None
@@ -108,6 +113,7 @@ class TaskIn(EntryIn):
 
 
 class EventIn(EntryIn):
+    reminders: list[AwareDatetime] = Field(default_factory=list, max_length=128)
     date: dt.date | None = None
     start: TimeStr | None = None
     end: TimeStr | None = None
@@ -153,5 +159,6 @@ class SharedEntryOut(Schema):
 
 
 class CalendarOut(Schema):
+    notes: list[NoteOut]
     events: list[EventOut]
     tasks: list[TaskOut]

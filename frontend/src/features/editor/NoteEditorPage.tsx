@@ -5,7 +5,7 @@ import type { Note } from '@/api'
 import { ENTRY_ICON, Icon, type IconName } from '@/components/shared/Icon'
 import { SharePanel } from '@/components/shared/SharePanel'
 import { EmptyState, ErrorState } from '@/components/shared/States'
-import { Avatar, TagPill } from '@/components/shared/bits'
+import { TagPill } from '@/components/shared/bits'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -13,10 +13,10 @@ import {
 import { Input, Select } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
-  useAutosave, useEntries, useEntry, useLinkMutations, useMe, useTagMutations, useTaxonomy, useUpdateEntry, type SaveState,
+  useAutosave, useEntries, useEntry, useLinkMutations, useTagMutations, useTaxonomy, useUpdateEntry, type SaveState,
 } from '@/hooks/queries'
 import { fmtDate } from '@/lib/dates'
-import { plural, TAG_RE } from '@/lib/text'
+import { TAG_RE } from '@/lib/text'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { downloadFile, htmlToMarkdown } from './export'
@@ -108,7 +108,7 @@ function LinksEditor({ note }: { note: Note }) {
         <div key={l.id} className="group flex items-center gap-1">
           <Link to={l.type === 'task' ? `/tasks/${l.id}` : `/events/${l.id}`} className="hov flex h-[30px] min-w-0 items-center gap-2 rounded-[5px] px-2 text-sm">
             <span className="flex text-tx2"><Icon name={ENTRY_ICON[l.type]} /></span>
-            <span className="truncate">{l.title || 'Untitled'}</span>
+            <span className="truncate">{l.title || 'Без названия'}</span>
             <span className="meta">
               {l.type === 'task' ? `задача${l.date ? ` · до ${fmtDate(l.date)}` : ''}` : `событие · ${fmtDate(l.date)}, ${l.time}`}
             </span>
@@ -125,7 +125,7 @@ function LinksEditor({ note }: { note: Note }) {
           <Select plain id="link-target" autoFocus className="max-w-[340px] self-start text-[13px]" value="" onBlur={() => setPicking(false)}
             onChange={(e) => { if (e.target.value) add.mutate(e.target.value); setPicking(false) }}>
             <option value="">Выберите задачу или событие…</option>
-            <optgroup label="Задачи">{free(tasks.data).map((t) => <option key={t.id} value={t.id}>{t.title || 'Untitled'}</option>)}</optgroup>
+            <optgroup label="Задачи">{free(tasks.data).map((t) => <option key={t.id} value={t.id}>{t.title || 'Без названия'}</option>)}</optgroup>
             <optgroup label="События">
               {free(events.data).map((e) => <option key={e.id} value={e.id}>{e.title || 'Без названия'} · {fmtDate(e.date)}</option>)}
             </optgroup>
@@ -142,7 +142,6 @@ function LinksEditor({ note }: { note: Note }) {
 
 function NoteEditor({ note }: { note: Note }) {
   const navigate = useNavigate()
-  const me = useMe()
   const { categories, tags: allTags, categoryName, tagsOf } = useTaxonomy()
   const tagMut = useTagMutations()
   const updateEntry = useUpdateEntry()
@@ -168,9 +167,7 @@ function NoteEditor({ note }: { note: Note }) {
   const isEmpty = useEditorState({ editor, selector: ({ editor: e }) => e?.isEmpty ?? true })
 
   const tags = tagsOf(note.tagIds)
-  const n = note.shares.length
-  const accessLabel = n === 0 ? 'Только вы' : `${n} ${plural(n, ['пользователь', 'пользователя', 'пользователей'])}`
-  const fileName = title.trim() || 'Untitled'
+  const fileName = title.trim() || 'Без названия'
 
   async function addTag() {
     const name = tagDraft.trim().toLowerCase()
@@ -241,7 +238,6 @@ function NoteEditor({ note }: { note: Note }) {
             <DropdownMenuItem onSelect={() => toast('История версий пока не поддерживается')}><Icon name="restore" />История версий</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {owner && <Button variant="ghost" size="icon" active={shareOpen} onClick={() => setShareOpen(!shareOpen)} aria-expanded={shareOpen} aria-label="Поделиться" title="Поделиться"><Icon name="people" /></Button>}
       </TopBar>
 
       <div className={cn('flex min-h-0 grow flex-col', shareOpen && 'xl:pr-[400px]')}>
@@ -249,7 +245,7 @@ function NoteEditor({ note }: { note: Note }) {
         <div className="grow overflow-y-auto print:overflow-visible">
           <div className="mx-auto w-full max-w-[756px] px-6 pt-10 pb-40">
             <label className="sr-only" htmlFor="ttl">Заголовок заметки</label>
-            <input id="ttl" className="ttl" placeholder="Untitled" maxLength={200} readOnly={!canEdit} value={title}
+            <input id="ttl" className="ttl" placeholder="Без названия" maxLength={200} readOnly={!canEdit} value={title}
               onChange={(e) => { setTitle(e.target.value); save({ title: e.target.value }) }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); editor?.commands.focus('start') } }} />
 
@@ -262,9 +258,7 @@ function NoteEditor({ note }: { note: Note }) {
               <span className="flex items-center gap-1.5"><Icon name="folder" size={13} />{categoryName(note.categoryId) || 'Без категории'}</span>
               {tags.length > 0 && <span className="flex gap-1">{tags.map((t) => <TagPill key={t.id} tag={t} />)}</span>}
               <span>Изменена {fmtDate(note.updatedAt)}</span>
-              <button className="hov -mx-1.5 flex h-6 items-center gap-1.5 rounded-[5px] px-1.5 text-tx2" onClick={() => setShareOpen(!shareOpen)}>
-                <Icon name="people" size={13} />{accessLabel}
-              </button>
+
               {!propsOpen && (
                 <button className="hov -mx-1.5 h-6 rounded-[5px] px-1.5 text-tx2" onClick={() => setPropsOpen(true)} aria-expanded={false}>Все свойства</button>
               )}
@@ -313,17 +307,10 @@ function NoteEditor({ note }: { note: Note }) {
                       {tagErr && <div className="text-xs text-danger" role="alert">{tagErr}</div>}
                     </div>
                   </PropRow>
+                  <PropRow icon="event" label="Дата плана"><input aria-label="Дата плана" type="date" value={note.date ?? ''} onChange={e => updateEntry.mutate({type: 'note', id: note.id, patch: {date: e.target.value || null}})} /></PropRow>
                   <PropRow icon="clock" label="Создана"><div className="px-2 text-sm">{fmtDate(note.createdAt)}</div></PropRow>
                   <PropRow icon="clock" label="Изменена"><div className="px-2 text-sm">{fmtDate(note.updatedAt)}</div></PropRow>
-                  <PropRow icon="people" label="Доступ">
-                    <button className="hov flex h-[30px] items-center gap-2 rounded-[5px] px-2 text-sm" onClick={() => setShareOpen(!shareOpen)}>
-                      <span className="flex">
-                        <Avatar small initials={me.data?.initials ?? 'А'} color="gray" />
-                        {note.shares.map((u) => <span key={u.email} className="-ml-1.5 flex"><Avatar small initials={u.initials} color={u.color} /></span>)}
-                      </span>
-                      <span>{accessLabel}</span>
-                    </button>
-                  </PropRow>
+
                   <PropRow icon="link" label="Связано" top>
                     <div className="flex min-w-0 flex-col py-px">
                       <LinksEditor note={note} />

@@ -91,6 +91,7 @@ export interface EntryBase {
 }
 
 export interface Note extends EntryBase {
+  date: ISODate | null
   type: 'note'
   /** HTML-содержимое редактора. */
   content: string
@@ -100,6 +101,7 @@ export interface Note extends EntryBase {
 }
 
 export interface Task extends EntryBase {
+  reminders: string[]
   type: 'task'
   done: boolean
   dueDate: ISODate | null
@@ -109,6 +111,7 @@ export interface Task extends EntryBase {
 }
 
 export interface CalendarEvent extends EntryBase {
+  reminders: string[]
   type: 'event'
   date: ISODate
   start: Time
@@ -183,9 +186,9 @@ export interface AuthResponse {
 
 type Editable<T extends EntryBase, K extends keyof T> = Partial<Pick<T, K | 'title' | 'categoryId' | 'tagIds'>>
 
-export type NoteInput = Editable<Note, 'content' | 'pinned'>
-export type TaskInput = Editable<Task, 'done' | 'dueDate' | 'priority' | 'description' | 'noteId'>
-export type EventInput = Editable<CalendarEvent, 'date' | 'start' | 'end' | 'place' | 'description' | 'participants'>
+export type NoteInput = Editable<Note, 'date' | 'content' | 'pinned'>
+export type TaskInput = Editable<Task, 'reminders' | 'done' | 'dueDate' | 'priority' | 'description' | 'noteId'>
+export type EventInput = Editable<CalendarEvent, 'reminders' | 'date' | 'start' | 'end' | 'place' | 'description' | 'participants'>
 
 export interface EntryInputByType {
   note: NoteInput
@@ -199,6 +202,8 @@ export type EntryPatch<T extends EntryType = EntryType> = EntryInputByType[T] & 
 }
 
 export interface EntryListParams {
+  priority?: Priority
+  done?: boolean
   type?: EntryType
   status?: EntryStatus
   categoryId?: ID

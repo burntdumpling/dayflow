@@ -89,6 +89,7 @@ export function CalendarPage() {
         ? { dateFrom: date, dateTo: date }
         : { dateFrom: startOfWeek(date), dateTo: addDays(startOfWeek(date), 6) }
   const events = useEntries('event', range, { keepPrevious: true })
+  const notes = useEntries('note', range, { keepPrevious: true })
   const tasks = useEntries('task', range, { keepPrevious: true })
 
   const closePop = () => {
@@ -149,6 +150,8 @@ export function CalendarPage() {
     const title = draft.title.trim()
     if (!title) return setDraft({ ...draft, bad: true })
     if (draft.kind === 'event') {
+      if (!events.isSuccess || events.isPlaceholderData) return toast('Дождитесь загрузки событий этого периода')
+      if (draft.end > draft.start && (events.data ?? []).some(e => e.date === draft.date && e.start < draft.end && e.end > draft.start) && !window.confirm('В это время есть другое событие. Сохранить пересечение?')) return
       if (draft.end <= draft.start) return toast('Время окончания должно быть позже начала')
       createEntry.mutate(
         { type: 'event', input: { title, date: draft.date, start: draft.start, end: draft.end } },
@@ -183,7 +186,7 @@ export function CalendarPage() {
 
   const selEvent = sel?.kind === 'event' ? events.data?.find((e) => e.id === sel.id) : undefined
   const selTask = sel?.kind === 'task' ? tasks.data?.find((t) => t.id === sel.id) : undefined
-  const error = events.error ?? tasks.error
+  const error = notes.error ?? events.error ?? tasks.error
   const loading = events.isPending || tasks.isPending
 
   return (
@@ -196,16 +199,16 @@ export function CalendarPage() {
         <div className="grow" />
         <Seg value={view} onChange={(v) => go({ view: v })} options={VIEWS} label="Представление календаря" />
         <Button variant="primary"
-          onClick={(e) => startDraft(view === 'day' ? date : today, anchor(e.currentTarget.getBoundingClientRect(), 'below'))}>
+          onClick={(e) => startDraft(date, anchor(e.currentTarget.getBoundingClientRect(), 'below'))}>
           <Icon name="plus" />Создать
         </Button>
       </div>
 
       {error ? (
-        <ErrorState error={error} onRetry={() => { void events.refetch(); void tasks.refetch() }} />
+        <ErrorState error={error} onRetry={() => { void events.refetch(); void tasks.refetch(); void notes.refetch() }} />
       ) : view !== 'month' ? (
         <>
-          <div className="flex shrink-0 border-b border-line pl-14">
+          <div className="flex max-h-[35%] shrink-0 overflow-y-auto border-b border-line pl-14">
             {days.map((d) => {
               const dayTasks = tasksByDay.get(d) ?? []
               return (
@@ -217,13 +220,14 @@ export function CalendarPage() {
                     </button>
                   </div>
                   <div className="mt-1 flex min-h-[47px] flex-col gap-[3px]">
-                    {dayTasks.slice(0, 2).map((t) => (
+                    {(view === 'day' ? dayTasks : dayTasks.slice(0, 2)).map((t) => (
                       <button key={t.id} className={cn('tk', sel?.id === t.id && 'sel')} title={t.title} onClick={openItem('task', t.id)}>
                         <span className="dot c-gray" />
                         <span className={cn(t.done && 'done')}>{t.title}</span>
                       </button>
                     ))}
-                    {dayTasks.length > 2 && (
+                    {(notes.data ?? []).filter(n => n.date === d).map(n => <Link className="tk" key={n.id} to={`/notes/${n.id}`}>{n.title || 'Без названия'}</Link>)}
+                    {view !== 'day' && dayTasks.length > 2 && (
                       <button className="mmore" onClick={() => go({ view: 'day', date: d })}>+{dayTasks.length - 2} ещё</button>
                     )}
                   </div>
@@ -287,6 +291,7 @@ export function CalendarPage() {
                     </button>
                   ),
                 })),
+                ...(notes.data ?? []).filter(n => n.date === d).map(n => ({ key: n.id, node: <Link to={`/notes/${n.id}`}>{n.title || 'Без названия'}</Link> })),
                 ...(tasksByDay.get(d) ?? []).map((t) => ({
                   key: t.id,
                   node: (

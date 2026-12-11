@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import type { ID } from '@/api'
+import type { ID, Priority } from '@/api'
 import { EntryGroups, type GroupRow } from '@/components/shared/EntryGroups'
 import { Icon } from '@/components/shared/Icon'
 import { EmptyState, ErrorState, ListSkeleton } from '@/components/shared/States'
@@ -28,6 +28,10 @@ export function SearchPage() {
   const [type, setType] = useState<TypeFilter>('all')
   const [cat, setCat] = useState<ID | ''>('')
   const tagIds = (params.get('tag') ?? '').split(',').filter(Boolean)
+  const [priority, setPriority] = useState<Priority | ''>('')
+  const [state, setState] = useState('')
+  const [dateFrom, setFrom] = useState('')
+  const [dateTo, setTo] = useState('')
   const query = useDebounced(q.trim(), 250)
 
   const setTags = (ids: ID[]) => {
@@ -38,7 +42,7 @@ export function SearchPage() {
   }
 
   const result = useAllEntries(
-    { q: query || undefined, type: type === 'all' ? undefined : type, categoryId: cat || undefined, tagIds: tagIds.length ? tagIds : undefined },
+    { priority: priority || undefined, done: state ? state === 'done' : undefined, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined, q: query || undefined, type: type === 'all' ? undefined : type, categoryId: cat || undefined, tagIds: tagIds.length ? tagIds : undefined },
     { keepPrevious: true },
   )
 
@@ -48,6 +52,7 @@ export function SearchPage() {
   const n = rows.length
 
   function reset() {
+    setPriority(''); setState(''); setFrom(''); setTo('')
     setQ('')
     setType('all')
     setCat('')
@@ -70,7 +75,10 @@ export function SearchPage() {
           <option value="">Все категории</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
-        <div className="grow" />
+        <Select aria-label="Приоритет" value={priority} onChange={e => setPriority(e.target.value as Priority | '')}><option value="">Все приоритеты</option><option value="high">Высокий</option><option value="medium">Средний</option><option value="low">Низкий</option></Select>
+        <Select aria-label="Выполнение" value={state} onChange={e => setState(e.target.value)}><option value="">Все статусы задач</option><option value="open">Запланирована</option><option value="done">Выполнена</option></Select>
+        <label>С <input type="date" value={dateFrom} max={dateTo} onChange={e => setFrom(e.target.value)} /></label>
+        <label>По <input type="date" value={dateTo} min={dateFrom} onChange={e => setTo(e.target.value)} /></label>
         <span className="meta">Теги:</span>
         {tags.map((t) => {
           const on = tagIds.includes(t.id)

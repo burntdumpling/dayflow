@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 from fastapi import APIRouter, FastAPI
@@ -16,6 +17,14 @@ app = FastAPI(
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
 )
+
+# Keep a request's authentication and handler within the available database capacity.
+database_slots = asyncio.Semaphore(12)
+
+@app.middleware("http")
+async def limit_database_concurrency(request, call_next):
+    async with database_slots:
+        return await call_next(request)
 
 app.add_middleware(
     CORSMiddleware,

@@ -7,3 +7,7 @@ __pycache__
 *.pyc
 .pytest_cache
 .venv
+*.dump
+*.pem
+*.key
+.claude/

@@ -166,6 +166,7 @@ export function useCreateEntry() {
   return useMutation({
     mutationFn: (vars: CreateVars): Promise<Entry> => entriesApi.create(vars.type, vars.input as never),
     onSuccess: (entry) => {
+      void qc.invalidateQueries({queryKey: ['reminders']})
       qc.setQueryData(qk.detail(entry.id), entry)
       return qc.invalidateQueries({ queryKey: ['entries', 'list'] })
     },
@@ -189,7 +190,8 @@ export function useUpdateEntry() {
       patchEntryCache(qc, id, patch as Partial<Entry>)
     },
     onSuccess: (entry, { patch }) => {
-      if ('status' in patch || 'noteId' in patch) return qc.invalidateQueries({ queryKey: qk.entries })
+      void qc.invalidateQueries({queryKey: ['reminders']})
+      if ('date' in patch || 'dueDate' in patch || 'status' in patch || 'noteId' in patch) return qc.invalidateQueries({ queryKey: qk.entries })
       qc.setQueryData(qk.detail(entry.id), entry)
     },
     onError: (e) => {
@@ -239,6 +241,7 @@ export function useAutosave<T extends EntryType>(type: T, id: ID | undefined, de
     pending.current = {}
     try {
       await entriesApi.update(t, entryId, patch)
+      void qc.invalidateQueries({queryKey: ['reminders']})
       if (Object.keys(pending.current).length === 0) setState('saved')
     } catch {
       pending.current = { ...patch, ...pending.current }
@@ -267,7 +270,7 @@ export function useAutosave<T extends EntryType>(type: T, id: ID | undefined, de
       clearTimeout(timer.current)
       if (id && Object.keys(patch).length) {
         pending.current = {}
-        void entriesApi.update(type, id, patch).catch(() => undefined)
+        void entriesApi.update(type, id, patch).then(() => qc.invalidateQueries({queryKey: ['reminders']})).catch(() => undefined)
       }
     }
   }, [type, id])

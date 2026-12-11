@@ -32,6 +32,9 @@ function CategoryRow({ category }: { category: Category }) {
       <input id={`cat-${category.id}`} className="inp h-7 text-sm" maxLength={50} value={name}
         onChange={(e) => setName(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+      <select aria-label={`Цвет категории ${category.name}`} value={category.color} onChange={e => update.mutate({ id: category.id, color: e.target.value as Category['color'] })}>
+        {Object.entries({gray:'Серый',brown:'Коричневый',orange:'Оранжевый',yellow:'Жёлтый',green:'Зелёный',blue:'Синий',purple:'Фиолетовый',pink:'Розовый',red:'Красный'}).map(([v,label]) => <option key={v} value={v}>{label}</option>)}
+      </select>
       <Button variant="ghost" size="icon" className="ml-2" aria-label={`Удалить категорию ${category.name}`} title="Удалить категорию"
         onClick={() => remove.mutate(category.id, { onSuccess: () => toast(`Категория «${category.name}» удалена`) })}>
         <Icon name="trash" />

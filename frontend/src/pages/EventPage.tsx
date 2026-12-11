@@ -2,13 +2,14 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { CalendarEvent, EventInput, Participant, ParticipantStatus } from '@/api'
 import { ENTRY_ICON, Icon, type IconName } from '@/components/shared/Icon'
+import { ReminderEditor } from '@/components/shared/Reminders'
 import { SharePanel } from '@/components/shared/SharePanel'
 import { EmptyState, ErrorState } from '@/components/shared/States'
 import { Avatar, TagPill, TagToggles } from '@/components/shared/bits'
 import { Button } from '@/components/ui/button'
 import { FieldError, Input, Label, Select, Textarea } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useCreateEntry, useEntry, useMe, useTaxonomy, useUpdateEntry } from '@/hooks/queries'
+import { useEntries, useCreateEntry, useEntry, useMe, useTaxonomy, useUpdateEntry } from '@/hooks/queries'
 import { fmtDate, MONTH_GEN, MONTH_SHORT, parseISO, todayISO, WD_FULL, weekdayIndex } from '@/lib/dates'
 import { EMAIL_RE } from '@/lib/text'
 import { toast } from '@/lib/toast'
@@ -21,7 +22,7 @@ const STATUS: Record<ParticipantStatus, [label: string, cls: string]> = {
   declined: ['Не придёт', 'late'],
 }
 
-type FormState = Required<Pick<EventInput, 'title' | 'date' | 'start' | 'end' | 'place' | 'categoryId' | 'tagIds' | 'description' | 'participants'>>
+type FormState = Required<Pick<EventInput, 'title' | 'date' | 'start' | 'end' | 'place' | 'categoryId' | 'tagIds' | 'description' | 'participants' | 'reminders'>>
 
 function guest(email: string): Participant {
   const name = email.split('@')[0]
@@ -124,7 +125,6 @@ function EventView({ event }: { event: CalendarEvent }) {
           {owner && <>
           <Button variant="ghost" size="icon" onClick={() => move('archived')} aria-label="В архив" title="В архив"><Icon name="archive" /></Button>
           <Button variant="ghost" size="icon" onClick={() => move('trashed')} aria-label="Удалить" title="Удалить"><Icon name="trash" /></Button>
-          <Button variant="ghost" size="icon" active={shareOpen} onClick={() => setShareOpen(!shareOpen)} aria-expanded={shareOpen} aria-label="Поделиться" title="Поделиться"><Icon name="people" /></Button>
           </>}
           {!owner && <span className="meta pr-2">{canEdit ? 'Чужое событие · можно редактировать' : 'Чужое событие · только просмотр'}</span>}
         </div>
@@ -183,7 +183,7 @@ function EventView({ event }: { event: CalendarEvent }) {
           {event.links.map((l) => (
             <Link key={l.id} to={l.type === 'note' ? `/notes/${l.id}` : `/tasks/${l.id}`} className="row hov">
               <span className="flex text-tx2"><Icon name={ENTRY_ICON[l.type]} /></span>
-              <span className="grow">{l.title || 'Untitled'}</span>
+              <span className="grow">{l.title || 'Без названия'}</span>
               <span className="meta">{l.type === 'note' ? 'Заметка' : `Задача${l.date ? ` · до ${fmtDate(l.date)}` : ''}`}</span>
             </Link>
           ))}
@@ -203,11 +203,11 @@ function EventForm({ event }: { event?: CalendarEvent }) {
   const [form, setForm] = useState<FormState>(() =>
     event
       ? {
-          title: event.title, date: event.date, start: event.start, end: event.end, place: event.place,
+          reminders: event.reminders, title: event.title, date: event.date, start: event.start, end: event.end, place: event.place,
           categoryId: event.categoryId, tagIds: event.tagIds, description: event.description, participants: event.participants,
         }
       : {
-          title: params.get('title') ?? '', date: params.get('date') ?? todayISO(), start: params.get('start') ?? '10:00',
+          reminders: [], title: params.get('title') ?? '', date: params.get('date') ?? todayISO(), start: params.get('start') ?? '10:00',
           end: params.get('end') ?? '11:00', place: '', categoryId: null, tagIds: [], description: '', participants: [],
         },
   )
@@ -217,6 +217,7 @@ function EventForm({ event }: { event?: CalendarEvent }) {
   const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }))
 
   const owner = !event || event.access === 'owner'
+  const sameDay = useEntries('event', { dateFrom: form.date, dateTo: form.date })
   const errTitle = tried && !form.title.trim()
   const errTime = form.end <= form.start
   const pending = createEntry.isPending || updateEntry.isPending
@@ -234,6 +235,8 @@ function EventForm({ event }: { event?: CalendarEvent }) {
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!form.title.trim() || errTime) return setTried(true)
+    if (sameDay.data?.some(e => e.id !== event?.id && e.start < form.end && e.end > form.start) &&
+        !window.confirm('В это время есть другое событие. Сохранить пересечение?')) return
     const input = { ...form, title: form.title.trim() }
     const done = (saved: { id: string }) => {
       toast('Событие сохранено')
@@ -268,6 +271,7 @@ function EventForm({ event }: { event?: CalendarEvent }) {
           <div><Label htmlFor="e-s">Начало</Label><Input id="e-s" type="time" value={form.start} onChange={(e) => set({ start: e.target.value })} /></div>
           <div><Label htmlFor="e-e">Окончание</Label><Input id="e-e" type="time" invalid={errTime} value={form.end} onChange={(e) => set({ end: e.target.value })} /></div>
         </div>
+        <ReminderEditor values={form.reminders} onChange={reminders => set({ reminders })} />
         {errTime && <FieldError className="-mt-2.5">Время окончания должно быть позже времени начала</FieldError>}
         <div>
           <Label htmlFor="e-place">Место проведения</Label>
@@ -313,7 +317,7 @@ function EventForm({ event }: { event?: CalendarEvent }) {
           <Textarea id="e-desc" rows={4} placeholder="Повестка, ссылки, что взять с собой" value={form.description} onChange={(e) => set({ description: e.target.value })} />
         </div>
         <div className="mt-1 flex gap-2">
-          <Button type="submit" variant="primary" disabled={pending}>{pending ? 'Сохранение…' : 'Сохранить'}</Button>
+          <Button type="submit" variant="primary" disabled={pending || !sameDay.isSuccess}>{pending ? 'Сохранение…' : 'Сохранить'}</Button>
           <Button onClick={() => navigate(event ? `/events/${event.id}` : '/calendar')}>Отмена</Button>
         </div>
       </form>

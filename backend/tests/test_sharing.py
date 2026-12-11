@@ -1,4 +1,11 @@
+import pytest
 from app.core import mail
+from app.core.config import settings
+
+
+@pytest.fixture(autouse=True)
+def enable_sharing(monkeypatch):
+    monkeypatch.setattr(settings, "sharing_enabled", True)
 
 
 def test_share_requires_registered_user(alice, bob):

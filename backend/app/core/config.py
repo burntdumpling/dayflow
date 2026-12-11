@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_tls: bool = False
 
+    sharing_enabled: bool = False
     require_email_verification: bool = False
     max_failed_logins: int = 5
     lockout_minutes: int = 15

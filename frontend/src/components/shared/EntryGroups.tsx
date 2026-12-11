@@ -31,7 +31,7 @@ export function EntryGroups({ rows, query = '' }: { rows: GroupRow[]; query?: st
           return (
           <Row key={r.id} {...({ to: r.to } as { to: string })} className="row hov">
             <span className="flex text-tx2"><Icon name={ENTRY_ICON[type]} /></span>
-            <span className="max-w-[45%] truncate text-[15px]"><Highlight text={r.title || 'Untitled'} query={query} /></span>
+            <span className="max-w-[45%] truncate text-[15px]"><Highlight text={r.title || 'Без названия'} query={query} /></span>
             <span className="meta min-w-0 grow truncate"><Highlight text={r.info} query={query} /></span>
             {r.extra && <span className="meta">{r.extra}</span>}
             {r.tags.map((t) => <TagPill key={t.id} tag={t} />)}

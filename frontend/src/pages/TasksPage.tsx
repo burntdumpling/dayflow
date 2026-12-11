@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { ID, Priority, Task } from '@/api'
 import { Icon } from '@/components/shared/Icon'
+import { ReminderEditor } from '@/components/shared/Reminders'
 import { SharePanel } from '@/components/shared/SharePanel'
 import { EmptyState, ErrorState, ListSkeleton } from '@/components/shared/States'
 import { PRIORITY, PriorityFlag, TagPill, TagToggles } from '@/components/shared/bits'
@@ -172,7 +173,6 @@ function TaskPanel({ task, onClose, onMove }: { task: Task; onClose: () => void;
         <div className="flex h-9 items-center gap-0.5">
           <span className="meta flex grow items-center gap-1.5"><Icon name="task" size={14} />{owner ? 'Задача' : 'Чужая задача'}</span>
           {owner && <>
-          <Button variant="ghost" size="icon" active={shareOpen} onClick={() => setShareOpen(!shareOpen)} aria-expanded={shareOpen} aria-label="Поделиться" title="Поделиться"><Icon name="people" /></Button>
           <Button variant="ghost" size="icon" onClick={() => onMove('archived')} aria-label="В архив" title="В архив"><Icon name="archive" /></Button>
           <Button variant="ghost" size="icon" onClick={() => onMove('trashed')} aria-label="Удалить" title="Удалить"><Icon name="trash" /></Button>
           </>}
@@ -182,13 +182,14 @@ function TaskPanel({ task, onClose, onMove }: { task: Task; onClose: () => void;
         <div className="mt-3.5 flex items-center gap-2.5">
           <input type="checkbox" className="chk round" aria-label="Выполнена" checked={task.done} onChange={() => save({ done: !task.done })} />
           <label className="sr-only" htmlFor="t-title">Название задачи</label>
-          <input id="t-title" className="inp h-9 text-xl font-semibold" maxLength={200} placeholder="Untitled" value={title}
+          <input id="t-title" className="inp h-9 text-xl font-semibold" maxLength={200} placeholder="Без названия" value={title}
             onChange={(e) => { setTitle(e.target.value); save({ title: e.target.value }) }} />
         </div>
         <div className="mt-3.5 flex flex-col gap-0.5">
           <PropRow icon="event" label="Срок" htmlFor="t-due">
             <Input id="t-due" type="date" className="h-[30px] w-40 px-2" value={task.dueDate ?? ''} onChange={(e) => save({ dueDate: e.target.value || null })} />
           </PropRow>
+          <ReminderEditor values={task.reminders} onChange={reminders => save({ reminders })} />
           <PropRow icon="flag" label="Приоритет" htmlFor="t-pri">
             <Select plain id="t-pri" value={task.priority} onChange={(e) => save({ priority: e.target.value as Priority })}>
               <option value="high">Высокий</option>

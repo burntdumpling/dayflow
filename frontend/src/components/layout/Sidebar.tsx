@@ -82,7 +82,7 @@ export function Sidebar() {
         <Item to="/tasks" icon="task">Задачи</Item>
         <Item to="/notes" icon="note">Заметки</Item>
         <Item to="/inbox" icon="inbox">Быстрые заметки</Item>
-        <Item to="/shared" icon="people">Доступные мне</Item>
+
         <div className="h-2 shrink-0" />
         <Section icon="folder" label="Категории">
           {categories.map((c) => (
