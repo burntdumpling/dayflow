@@ -246,7 +246,17 @@ function NoteEditor({ note }: { note: Note }) {
           <div className="mx-auto w-full max-w-[756px] px-6 pt-10 pb-40">
             <label className="sr-only" htmlFor="ttl">Заголовок заметки</label>
             <input id="ttl" className="ttl" placeholder="Без названия" maxLength={200} readOnly={!canEdit} value={title}
-              onChange={(e) => { setTitle(e.target.value); save({ title: e.target.value }) }}
+              onChange={(e) => {
+                const value = e.target.value
+                setTitle(value)
+                if (value.trim()) save({ title: value })
+              }}
+              onBlur={() => {
+                if (!title.trim()) {
+                  setTitle(note.title)
+                  toast('Укажите заголовок записи')
+                }
+              }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); editor?.commands.focus('start') } }} />
 
             {!owner && (
@@ -322,7 +332,7 @@ function NoteEditor({ note }: { note: Note }) {
             )}
 
             <div className="h-5" />
-            {editor && canEdit && isEmpty && !title.trim() && (
+            {editor && canEdit && isEmpty && (!title.trim() || title === 'Новая заметка') && (
               <div className="-mt-1 mb-3.5 flex flex-col gap-px print:hidden">
                 <div className="pb-2 text-sm text-tx2">Начните печатать на пустой странице или выберите шаблон</div>
                 {TEMPLATES.map((t) => (

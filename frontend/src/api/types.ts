@@ -111,6 +111,7 @@ export interface Task extends EntryBase {
 }
 
 export interface CalendarEvent extends EntryBase {
+  overlaps?: {id: ID; title: string; start: Time; end: Time}[]
   reminders: string[]
   type: 'event'
   date: ISODate

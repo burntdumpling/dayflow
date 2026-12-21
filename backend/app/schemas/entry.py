@@ -73,7 +73,15 @@ class TaskOut(EntryOut):
     note_id: str | None
 
 
+class Overlap(Schema):
+    id: str
+    title: str
+    start: str
+    end: str
+
+
 class EventOut(EntryOut):
+    overlaps: list[Overlap] = Field(default_factory=list)
     reminders: list[AwareDatetime] = Field(default_factory=list, max_length=128)
     type: Literal["event"] = "event"
     date: dt.date

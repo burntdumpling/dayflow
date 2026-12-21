@@ -183,7 +183,17 @@ function TaskPanel({ task, onClose, onMove }: { task: Task; onClose: () => void;
           <input type="checkbox" className="chk round" aria-label="Выполнена" checked={task.done} onChange={() => save({ done: !task.done })} />
           <label className="sr-only" htmlFor="t-title">Название задачи</label>
           <input id="t-title" className="inp h-9 text-xl font-semibold" maxLength={200} placeholder="Без названия" value={title}
-            onChange={(e) => { setTitle(e.target.value); save({ title: e.target.value }) }} />
+            onChange={(e) => {
+                const value = e.target.value
+                setTitle(value)
+                if (value.trim()) save({ title: value })
+              }}
+              onBlur={() => {
+                if (!title.trim()) {
+                  setTitle(task.title)
+                  toast('Укажите заголовок записи')
+                }
+              }} />
         </div>
         <div className="mt-3.5 flex flex-col gap-0.5">
           <PropRow icon="event" label="Срок" htmlFor="t-due">

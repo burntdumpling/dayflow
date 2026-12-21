@@ -10,9 +10,16 @@ export function ReminderEditor({ values, onChange }: { values: string[]; onChang
     {values.map(time => <button key={time} type="button" onClick={() => onChange(values.filter(t => t !== time))} aria-label={`Удалить напоминание ${new Date(time).toLocaleString('ru')}`}>{new Date(time).toLocaleString('ru')} ×</button>)}
     <input type="datetime-local" aria-label="Время напоминания" value={draft} onChange={e => setDraft(e.target.value)} />
     <button type="button" disabled={!draft} onClick={() => {
+      const moment = new Date(draft).getTime()
+      if (!Number.isFinite(moment) || moment < Date.now()) {
+        toast('Укажите будущее время напоминания')
+        return
+      }
       onChange([...new Set([...values, new Date(draft).toISOString()])].sort())
       setDraft('')
     }}>Добавить напоминание</button>
+    {'Notification' in window && Notification.permission === 'denied' &&
+      <span>Напоминания будут показаны только в приложении</span>}
     {'Notification' in window && Notification.permission === 'default' && <button type="button" onClick={() => void Notification.requestPermission()}>Разрешить уведомления браузера</button>}
   </fieldset>
 }

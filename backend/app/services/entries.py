@@ -17,7 +17,7 @@ from app.db.base import utcnow
 from app.models import Category, Entry, EntryLink, EntryShare, Participant, Tag, User
 from app.schemas.common import color_for
 from app.schemas.entry import (
-    EntryRef, EventOut, NoteOut, ParticipantOut, SharedEntryOut, SharedTagOut, ShareOut, TaskOut,
+    EntryRef, EventOut, NoteOut, Overlap, ParticipantOut, SharedEntryOut, SharedTagOut, ShareOut, TaskOut,
 )
 
 EntryOutAny = NoteOut | TaskOut | EventOut
@@ -264,7 +264,10 @@ def _apply(db: Session, entry: Entry, data: dict[str, Any], access: str) -> list
     invited: list[str] = []
     for key, value in data.items():
         if key == "title":
-            entry.title = (value or "").strip()
+            title = (value or "").strip()
+            if not title:
+                raise bad_request("Укажите заголовок записи")
+            entry.title = title
         elif key == "category_id":
             if value and not db.scalar(select(Category.id).where(Category.id == value, Category.user_id == owner.id)):
                 raise bad_request("Категория не найдена")
@@ -285,6 +288,11 @@ def _apply(db: Session, entry: Entry, data: dict[str, Any], access: str) -> list
             if value is not None:
                 setattr(entry, key, value)
         elif key == "reminders":
+            # Уже сохранённые метки могут наступить между чтением и PATCH.
+            previous = set(entry.reminders or [])
+            now = utcnow()
+            if any(time < now for time in set(value) - previous):
+                raise bad_request("Время нового напоминания уже прошло")
             entry.reminders = sorted(set(value))
         elif key == "due_date":
             entry.due_date = value
@@ -320,8 +328,32 @@ def _notify_participants(entry: Entry, emails: list[str], background: Background
         )
 
 
+def saved_detail(db: Session, user: User, entry: Entry, access: str) -> EntryOutAny:
+    result = detail(db, entry, access)
+    # Не раскрывать расписание владельца гостю с правом редактирования.
+    if not isinstance(result, EventOut) or entry.user_id != user.id or entry.status != "active":
+        return result
+    rows = db.execute(
+        select(Entry.id, Entry.title, Entry.start_time, Entry.end_time)
+        .where(
+            Entry.user_id == user.id,
+            Entry.type == "event",
+            Entry.status == "active",
+            Entry.id != entry.id,
+            Entry.event_date == entry.event_date,
+            Entry.start_time < entry.end_time,
+            Entry.end_time > entry.start_time,
+        )
+        .order_by(Entry.start_time, Entry.end_time, Entry.id)
+    )
+    result.overlaps = [Overlap(id=i, title=t, start=s, end=e) for i, t, s, e in rows]
+    return result
+
+
 def create_entry(db: Session, user: User, type_: str, data: dict[str, Any], background: BackgroundTasks) -> EntryOutAny:
-    entry = Entry(user_id=user.id, type=type_, owner=user)
+    # Создание без поля title используется для новой страницы редактора.
+    defaults = {"note": "Новая заметка", "event": "Новое событие", "task": "Новая задача"}
+    entry = Entry(user_id=user.id, type=type_, owner=user, title=defaults[type_])
     if type_ == "event":
         entry.event_date = dt.date.today()
         entry.start_time, entry.end_time = "10:00", "11:00"
@@ -330,7 +362,7 @@ def create_entry(db: Session, user: User, type_: str, data: dict[str, Any], back
     db.commit()
     db.refresh(entry)
     _notify_participants(entry, invited, background)
-    return detail(db, entry, "owner")
+    return saved_detail(db, user, entry, "owner")
 
 
 def update_entry(db: Session, user: User, type_: str, entry_id: str, data: dict[str, Any], background: BackgroundTasks) -> EntryOutAny:
@@ -339,7 +371,7 @@ def update_entry(db: Session, user: User, type_: str, entry_id: str, data: dict[
     db.commit()
     db.refresh(entry)
     _notify_participants(entry, invited, background)
-    return detail(db, entry, access)
+    return saved_detail(db, user, entry, access)
 
 
 def delete_entry(db: Session, user: User, type_: str, entry_id: str) -> None:

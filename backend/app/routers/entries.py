@@ -1,5 +1,7 @@
 import datetime as dt
-from typing import Annotated
+from typing import Annotated, Literal
+
+from pydantic import Field
 
 from fastapi import APIRouter, BackgroundTasks, Query, Response
 
@@ -64,6 +66,27 @@ router.include_router(_typed_router("task", "/tasks", "Задачи", TaskIn, Ta
 router.include_router(_typed_router("event", "/events", "События", EventIn, EventOut))
 
 common = APIRouter(tags=["Все записи: поиск, архив, корзина, связи, доступ"])
+
+
+class NewNote(NoteIn):
+    type: Literal["note"]
+
+
+class NewTask(TaskIn):
+    type: Literal["task"]
+
+
+class NewEvent(EventIn):
+    type: Literal["event"]
+
+
+NewEntry = Annotated[NewNote | NewTask | NewEvent, Field(discriminator="type")]
+
+
+@common.post("/entries", response_model=AnyEntryOut, status_code=201, summary="Создать запись")
+def create_any(data: NewEntry, user: CurrentUser, db: DbSession, background: BackgroundTasks):
+    fields = data.model_dump(exclude_unset=True, exclude={"type"})
+    return service.create_entry(db, user, data.type, fields, background)
 
 
 @common.get("/entries", response_model=list[AnyEntryOut], summary="Записи всех типов: поиск и фильтры")

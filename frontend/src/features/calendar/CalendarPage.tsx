@@ -1,5 +1,6 @@
+import { moveRequested } from '@/lib/conflicts'
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type { CalendarEvent, CalendarView, ID, Task } from '@/api'
 import { Icon } from '@/components/shared/Icon'
 import { ErrorState } from '@/components/shared/States'
@@ -69,6 +70,7 @@ export function CalendarPage() {
   const [params, setParams] = useSearchParams()
   const settings = useSettings()
   const { categoryName } = useTaxonomy()
+  const navigate = useNavigate()
   const createEntry = useCreateEntry()
   const updateEntry = useUpdateEntry()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -146,21 +148,25 @@ export function CalendarPage() {
   }
 
   function saveDraft() {
-    if (!draft) return
+    if (!draft || createEntry.isPending) return
     const title = draft.title.trim()
     if (!title) return setDraft({ ...draft, bad: true })
     if (draft.kind === 'event') {
-      if (!events.isSuccess || events.isPlaceholderData) return toast('Дождитесь загрузки событий этого периода')
-      if (draft.end > draft.start && (events.data ?? []).some(e => e.date === draft.date && e.start < draft.end && e.end > draft.start) && !window.confirm('В это время есть другое событие. Сохранить пересечение?')) return
       if (draft.end <= draft.start) return toast('Время окончания должно быть позже начала')
       createEntry.mutate(
         { type: 'event', input: { title, date: draft.date, start: draft.start, end: draft.end } },
-        { onSuccess: () => toast('Событие создано') },
+        { onSuccess: saved => {
+          setDraft(null)
+          if (moveRequested(saved)) navigate('/events/' + saved.id + '/edit')
+          else toast('Событие создано')
+        } },
       )
     } else {
-      createEntry.mutate({ type: 'task', input: { title, dueDate: draft.date } }, { onSuccess: () => toast('Задача создана') })
+      createEntry.mutate({ type: 'task', input: { title, dueDate: draft.date } }, { onSuccess: () => {
+        setDraft(null)
+        toast('Задача создана')
+      } })
     }
-    setDraft(null)
   }
 
   /* ---------- Данные представлений ---------- */

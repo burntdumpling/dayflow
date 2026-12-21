@@ -24,7 +24,7 @@ function resource<T extends EntryType>(type: T) {
     list: (params: ListParams = {}, signal?: AbortSignal) =>
       http<EntryByType[T][]>(base, { query: { ...params }, signal }),
     get: (id: ID, signal?: AbortSignal) => http<EntryByType[T]>(`${base}/${id}`, { signal }),
-    create: (input: EntryInputByType[T]) => http<EntryByType[T]>(base, { method: 'POST', body: input }),
+    create: (input: EntryInputByType[T]) => http<EntryByType[T]>('/entries', { method: 'POST', body: { ...input, type } }),
     update: (id: ID, patch: EntryPatch<T>) => http<EntryByType[T]>(`${base}/${id}`, { method: 'PATCH', body: patch }),
     remove: (id: ID) => http<void>(`${base}/${id}`, { method: 'DELETE' }),
   }

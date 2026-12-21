@@ -1,6 +1,7 @@
+import { moveRequested } from '@/lib/conflicts'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import type { CalendarEvent, EventInput, Participant, ParticipantStatus } from '@/api'
+import type { Entry, CalendarEvent, EventInput, Participant, ParticipantStatus } from '@/api'
 import { ENTRY_ICON, Icon, type IconName } from '@/components/shared/Icon'
 import { ReminderEditor } from '@/components/shared/Reminders'
 import { SharePanel } from '@/components/shared/SharePanel'
@@ -9,7 +10,7 @@ import { Avatar, TagPill, TagToggles } from '@/components/shared/bits'
 import { Button } from '@/components/ui/button'
 import { FieldError, Input, Label, Select, Textarea } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useEntries, useCreateEntry, useEntry, useMe, useTaxonomy, useUpdateEntry } from '@/hooks/queries'
+import { useCreateEntry, useEntry, useMe, useTaxonomy, useUpdateEntry } from '@/hooks/queries'
 import { fmtDate, MONTH_GEN, MONTH_SHORT, parseISO, todayISO, WD_FULL, weekdayIndex } from '@/lib/dates'
 import { EMAIL_RE } from '@/lib/text'
 import { toast } from '@/lib/toast'
@@ -217,7 +218,6 @@ function EventForm({ event }: { event?: CalendarEvent }) {
   const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }))
 
   const owner = !event || event.access === 'owner'
-  const sameDay = useEntries('event', { dateFrom: form.date, dateTo: form.date })
   const errTitle = tried && !form.title.trim()
   const errTime = form.end <= form.start
   const pending = createEntry.isPending || updateEntry.isPending
@@ -234,11 +234,14 @@ function EventForm({ event }: { event?: CalendarEvent }) {
 
   function submit(e: FormEvent) {
     e.preventDefault()
+    if (pending) return
     if (!form.title.trim() || errTime) return setTried(true)
-    if (sameDay.data?.some(e => e.id !== event?.id && e.start < form.end && e.end > form.start) &&
-        !window.confirm('В это время есть другое событие. Сохранить пересечение?')) return
     const input = { ...form, title: form.title.trim() }
-    const done = (saved: { id: string }) => {
+    const done = (saved: Entry) => {
+      if (moveRequested(saved)) {
+        navigate('/events/' + saved.id + '/edit', { replace: true })
+        return
+      }
       toast('Событие сохранено')
       navigate(`/events/${saved.id}`, { replace: true })
     }
@@ -317,7 +320,7 @@ function EventForm({ event }: { event?: CalendarEvent }) {
           <Textarea id="e-desc" rows={4} placeholder="Повестка, ссылки, что взять с собой" value={form.description} onChange={(e) => set({ description: e.target.value })} />
         </div>
         <div className="mt-1 flex gap-2">
-          <Button type="submit" variant="primary" disabled={pending || !sameDay.isSuccess}>{pending ? 'Сохранение…' : 'Сохранить'}</Button>
+          <Button type="submit" variant="primary" disabled={pending}>{pending ? 'Сохранение…' : 'Сохранить'}</Button>
           <Button onClick={() => navigate(event ? `/events/${event.id}` : '/calendar')}>Отмена</Button>
         </div>
       </form>
