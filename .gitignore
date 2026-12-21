@@ -11,3 +11,14 @@ __pycache__
 *.pem
 *.key
 .claude/
+
+# Local configuration and test output
+.env.*
+!.env.example
+*.tsbuildinfo
+*.log
+.coverage
+htmlcov/
+coverage/
+playwright-report/
+test-results/
