@@ -6,6 +6,7 @@ from app.schemas.auth import (
     SettingsIn, SettingsOut, TokenIn, UserOut,
 )
 from app.schemas.common import Schema
+from app.core.config import settings
 from app.services import auth as service
 from app.services.export import build_archive
 
@@ -14,11 +15,17 @@ router = APIRouter(tags=["Пользователи"])
 
 class RegisteredOut(Schema):
     email: str
+    token: str | None = None
+    user: UserOut | None = None
 
 
 @router.post("/auth/register", response_model=RegisteredOut, status_code=201, summary="Регистрация")
 def register(data: RegisterIn, db: DbSession, background: BackgroundTasks):
-    return service.register(db, data.email, data.password, background)
+    user = service.register(db, data.email, data.password, background)
+    if settings.require_email_verification and not user.email_verified:
+        return RegisteredOut(email=user.email)
+    auth = service.auth_out(user)
+    return RegisteredOut(email=user.email, token=auth.token, user=auth.user)
 
 
 @router.post("/auth/login", response_model=AuthOut, summary="Вход: выдаёт JWT")

@@ -54,7 +54,7 @@ def create_user(db: Session, email: str, password: str, *, verified: bool = Fals
 
 def register(db: Session, email: str, password: str, background: BackgroundTasks) -> User:
     if find_user(db, email):
-        raise conflict("Пользователь с таким адресом уже зарегистрирован")
+        raise conflict("Пользователь с таким адресом уже существует")
     user = create_user(db, email, password)
     db.commit()
     _send_confirmation(user, background)

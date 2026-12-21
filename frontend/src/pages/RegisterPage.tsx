@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { useMutation } from '@tanstack/react-query'
-import { authApi } from '@/api'
+import { Link, useNavigate } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { authApi, session } from '@/api'
+import { qk } from '@/hooks/queries'
 import { AuthLayout, AuthTitle, MailBadge } from '@/components/layout/AuthLayout'
 import { Icon } from '@/components/shared/Icon'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,18 @@ export function RegisterPage() {
   const [emailBlur, setEmailBlur] = useState(false)
   const [sent, setSent] = useState(false)
 
-  const register = useMutation({ mutationFn: authApi.register, onSuccess: () => setSent(true) })
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const register = useMutation({
+    mutationFn: authApi.register,
+    onSuccess: ({token, user}) => {
+      if (!token || !user) return setSent(true)
+      session.setToken(token, false)
+      qc.clear()
+      qc.setQueryData(qk.me, user)
+      navigate('/today', {replace: true})
+    },
+  })
   const resend = useMutation({ mutationFn: authApi.resendConfirmation })
 
   const emailOk = EMAIL_RE.test(email.trim())
@@ -75,7 +87,7 @@ export function RegisterPage() {
               {mismatch && <FieldError>Пароли не совпадают</FieldError>}
             </div>
             {register.isError && <FieldError className="mt-0">{register.error.message}</FieldError>}
-            <Button type="submit" variant="primary" size="lg" className="mt-1" dim={!valid} disabled={register.isPending}>
+            <Button type="submit" variant="primary" size="lg" className="mt-1" dim={!valid} disabled={!valid || register.isPending}>
               Зарегистрироваться
             </Button>
           </form>

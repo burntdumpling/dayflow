@@ -3,7 +3,7 @@ import type { AuthResponse, ChangePasswordInput, LoginInput, RegisterInput, User
 
 export const authApi = {
   login: (input: LoginInput) => http<AuthResponse>('/auth/login', { method: 'POST', body: input }),
-  register: (input: RegisterInput) => http<{ email: string }>('/auth/register', { method: 'POST', body: input }),
+  register: (input: RegisterInput) => http<{ email: string; token: string | null; user: User | null }>('/auth/register', { method: 'POST', body: input }),
   resendConfirmation: (email: string) => http<void>('/auth/resend-confirmation', { method: 'POST', body: { email } }),
   confirmEmail: (token: string) => http<User>('/auth/confirm-email', { method: 'POST', body: { token } }),
   requestPasswordReset: (email: string) => http<void>('/auth/password-reset', { method: 'POST', body: { email } }),

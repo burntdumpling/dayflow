@@ -10,7 +10,10 @@ def token_from_mail(index: int = -1) -> str:
 
 def test_register_login_me(client):
     r = client.post("/api/auth/register", json={"email": "  New@Example.com ", "password": PASSWORD})
-    assert r.status_code == 201 and r.json() == {"email": "new@example.com"}
+    assert r.status_code == 201 and r.json()["email"] == "new@example.com"
+    assert r.json()["user"]["email"] == "new@example.com"
+    headers = {"Authorization": f"Bearer {r.json()['token']}"}
+    assert client.get("/api/auth/me", headers=headers).json() == r.json()["user"]
     assert mail.outbox[0].to == "new@example.com" and "confirm-email?token=" in mail.outbox[0].body
 
     r = client.post("/api/auth/login", json={"email": "NEW@example.com", "password": PASSWORD, "remember": True})
