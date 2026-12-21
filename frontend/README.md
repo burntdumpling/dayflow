@@ -1,4 +1,4 @@
-# Frontend «Онлайн-блокнот»
+# Frontend «DayFlow»
 
 React 19 · TypeScript · Vite · Tailwind CSS 4 · shadcn/ui (Radix) · TanStack Query · React Router · Tiptap.
 

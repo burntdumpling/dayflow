@@ -1,6 +1,6 @@
 # Локальный запуск всего приложения: docker compose up --build
 #   https://localhost:8443      — приложение (nginx + собранный frontend)
-#   http://localhost:8000/api/docs — документация API
+#   https://localhost:8443/api/docs — документация API
 #   http://localhost:8025      — Mailpit: письма подтверждения, сброса пароля и приглашений
 services:
   db:
